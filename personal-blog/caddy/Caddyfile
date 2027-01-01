@@ -150,6 +150,10 @@ qdrant.chonkybird.com {
     import common_site
     import iframe_embed
 
+    # Qdrant /dashboard HTML 带 Last-Modified 且默认无 Cache-Control，补齐 no-cache 防止浏览器启发式缓存旧安全响应头
+    @dashboard_html path /dashboard /dashboard/ /dashboard/index.html
+    header @dashboard_html Cache-Control "no-cache"
+
     reverse_proxy qdrant:6333 {
         header_up X-Real-IP {remote_host}
         # 移除 Qdrant 内置的 X-Frame-Options: DENY，改由上方 CSP frame-ancestors 精确白名单管控 iframe 嵌入
