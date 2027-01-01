@@ -571,9 +571,10 @@ services:
         condition: service_healthy
     # 热重载（官方推荐，不停机更新 Caddyfile）：
     # docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
-    # 健康检查：探测 Caddy Admin API (:2019/config/) 确认网关进程存活且已正常监听
+    # 健康检查：探测 Caddy Admin API 轻量 JSON 子路径 (:2019/config/admin/listen，仅 14B 响应)
+    # 使用 -qO /dev/null 完整读完响应体再优雅关闭连接，避免 --spider 提前断连在 Caddy 日志产生 broken pipe 噪音
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:2019/config/ || exit 1"]
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:2019/config/admin/listen || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3
