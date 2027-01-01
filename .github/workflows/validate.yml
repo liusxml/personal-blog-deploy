@@ -72,13 +72,22 @@ jobs:
             set -e
             echo "==> [GitOps] 1. 同步远端部署仓 /opt/personal-blog-deploy 至最新 main 分支..."
             cd /opt/personal-blog-deploy
+            # 保护宿主机本地 dozzle/users.yml，防止首次从 Git 移出跟踪时被 git reset --hard 误删导致 dozzle 挂载失败
+            if [ -f personal-blog/dozzle/users.yml ]; then
+              cp -a personal-blog/dozzle/users.yml /tmp/dozzle-users.yml.bak
+            fi
             git fetch origin main
             git reset --hard origin/main
+            if [ ! -f personal-blog/dozzle/users.yml ] && [ -f /tmp/dozzle-users.yml.bak ]; then
+              mv /tmp/dozzle-users.yml.bak personal-blog/dozzle/users.yml
+            else
+              rm -f /tmp/dozzle-users.yml.bak
+            fi
 
             echo "==> [GitOps] 2. 拉取并按声明式状态差分更新容器与热重载网关..."
             cd /opt/personal-blog-deploy/personal-blog
             sudo docker compose -f compose.yml pull backend frontend admin
-            sudo docker compose -f compose.yml up -d backend frontend admin dozzle grafana
+            sudo docker compose -f compose.yml up -d mysql redis qdrant backend frontend admin dozzle grafana
             sudo docker compose -f compose.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile
 
             echo "==> [GitOps] 3. 清理被替换下来的旧镜像缓存..."

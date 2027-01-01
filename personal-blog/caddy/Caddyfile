@@ -26,6 +26,9 @@
     servers {
         protocols h1 h2 h3
         metrics
+        # 信任 Cloudflare 官方边缘节点 IP 段（IPv4 & IPv6），确保 X-Forwarded-For 可信透传至上游 Spring Boot
+        # 官方来源：https://www.cloudflare.com/ips-v4 & https://www.cloudflare.com/ips-v6
+        trusted_proxies static 173.245.48.0/20 103.21.244.0/22 103.22.200.0/22 103.31.4.0/22 141.101.64.0/18 108.162.192.0/18 190.93.240.0/20 188.114.96.0/20 197.234.240.0/22 198.41.128.0/17 162.158.0.0/15 104.16.0.0/13 104.24.0.0/14 172.64.0.0/13 131.0.72.0/22 2400:cb00::/32 2606:4700::/32 2803:f800::/32 2405:b500::/32 2405:8100::/32 2a06:98c0::/29 2c0f:f248::/32
     }
 }
 
@@ -51,10 +54,15 @@
     }
 }
 
-# 3. 通用 Web 站点基础配置（TLS 证书 + Gzip/Zstd 压缩 + 访问日志）
+# 3. 通用 Web 站点基础配置（TLS 证书 + Zstd/Gzip 压缩 + 基础安全响应头 + 访问日志）
 (common_site) {
     import cloudflare_tls
-    encode gzip zstd
+    encode zstd gzip
+    header {
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
     import common_log
 }
 
@@ -69,8 +77,8 @@ blog.chonkybird.com {
 
     # 将请求反向代理到 frontend 服务（Docker 服务名）的 3000 端口
     reverse_proxy frontend:3000 {
-        # 转发真实客户端 IP 到上游（Caddy 默认自动添加 X-Forwarded-For / X-Forwarded-Proto）
-        header_up X-Real-IP {remote_host}
+        # 配合 Cloudflare AOP mTLS，转发不可伪造的真实客户端 IP 到上游
+        header_up X-Real-IP {http.request.header.CF-Connecting-IP}
     }
 }
 
@@ -79,7 +87,7 @@ admin.chonkybird.com {
     import common_site
 
     reverse_proxy admin:3000 {
-        header_up X-Real-IP {remote_host}
+        header_up X-Real-IP {http.request.header.CF-Connecting-IP}
     }
 }
 
@@ -87,10 +95,19 @@ admin.chonkybird.com {
 api.chonkybird.com {
     import cloudflare_tls
     # API 接口不开启全局压缩（避免影响 AI 问答与 Ops Agent 的 SSE 流式响应缓冲）
+    header {
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
     import common_log
 
+    # 边缘拦截内部监控与接口文档路径，彻底杜绝公网直接探测 Actuator 与 OpenAPI
+    @internal path /actuator* /v3/api-docs* /swagger-ui*
+    respond @internal 404
+
     reverse_proxy backend:8080 {
-        header_up X-Real-IP {remote_host}
+        header_up X-Real-IP {http.request.header.CF-Connecting-IP}
     }
 }
 

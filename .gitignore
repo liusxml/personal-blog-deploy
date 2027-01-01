@@ -28,6 +28,9 @@ personal-blog/ssh/
 # MySQL Exporter 数据库凭据配置（含真实密码，在服务器上生成，不提交）
 personal-blog/mysql/exporter.cnf
 
+# Dozzle 面板用户认证文件（含账号与密码哈希，严禁提交 Git）
+personal-blog/dozzle/users.yml
+
 # 在线简历与静态站点产物（VPS 上直接维护，不提交 Git）
 personal-blog/cv/
 personal-blog/caddy/agy-master-dist/

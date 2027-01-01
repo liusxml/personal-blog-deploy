@@ -36,12 +36,12 @@ innodb_flush_log_at_trx_commit = 1
 
 # ── 连接 ────────────────────────────────────────────────────────────────────
 # max_connections: 最大并发连接数，默认 151
-# 个人博客流量较小，200 足够，避免过大导致内存浪费（每连接约 1MB）
-max_connections             = 200
+# 适配 768m 内存上限与单实例 HikariCP（maximum-pool-size=10），收敛至 80 避免并发连接撑爆内存
+max_connections             = 80
 
 # wait_timeout: 非交互式连接空闲超时（秒），默认 28800（8小时）
 # 降低为 600 秒，回收长期空闲连接，节约资源
-# 注意：需与 HikariCP 的 connectionTimeout 配合（保持小于此值）
+# 注意：需与 HikariCP 的 max-lifetime（540000ms = 9分钟）配合，确保客户端最大生命周期严格小于服务端 wait_timeout
 wait_timeout                = 600
 interactive_timeout         = 600
 
@@ -53,10 +53,9 @@ slow_query_log              = ON
 long_query_time             = 2
 log_output                  = TABLE
 
-# ── 二进制日志（可选）────────────────────────────────────────────────────────
-# 生产环境建议开启 binlog，用于数据恢复和主从复制
-# 个人博客暂时关闭以节省磁盘空间，如需备份恢复功能可开启
-# skip-log-bin
+# ── 二进制日志（MySQL 8.4/9.x 默认开启）────────────────────────────────────
+# 个人博客未配置主从复制，显式关闭 binlog 防止长期运行产生 GB 级 binlog 占满 VPS 磁盘
+disable-log-bin
 
 [mysql]
 # MySQL 客户端默认字符集

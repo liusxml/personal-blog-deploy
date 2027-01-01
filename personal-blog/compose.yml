@@ -18,6 +18,8 @@ services:
     # 参考：https://hub.docker.com/_/mysql (Supported tags)
     image: mysql:9.6.0
     restart: unless-stopped
+    # 优雅停机宽限期：确保 InnoDB 脏页刷盘与活跃事务安全落盘后再退出
+    stop_grace_period: 45s
     # 内存硬上限 768MB（MySQL 9.6 Performance Schema + 256M Buffer Pool 基础常驻 ~464MB，预留 ~300MB 查询缓冲）
     mem_limit: 768m
     logging: *default-logging
@@ -29,6 +31,7 @@ services:
       MYSQL_DATABASE: ${MYSQL_DATABASE}
       MYSQL_USER: ${MYSQL_USER}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_EXPORTER_PASSWORD: ${MYSQL_EXPORTER_PASSWORD:-}
     volumes:
       # 数据持久化
       - mysql_data:/var/lib/mysql
@@ -53,12 +56,17 @@ services:
     # 参考：https://hub.docker.com/_/redis
     image: redis:7.4-alpine
     restart: unless-stopped
+    # 优雅停机宽限期：等待 RDB/AOF 落盘完成
+    stop_grace_period: 20s
     # 内存硬上限 192MB（配合 redis.conf 中 maxmemory 128mb，预留 AOF 重写缓冲）
     mem_limit: 192m
     logging: *default-logging
     # 绑定到 127.0.0.1:6379，支持 DataGrip SSH 隧道访问，公网不可直连
     ports:
       - "127.0.0.1:6379:6379"
+    environment:
+      # 供 healthcheck 中的 redis-cli 自动认证，避免在进程命令行暴露密码及产生 stderr 警告
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
     # 加载配置文件，密码通过参数注入（配置文件不支持环境变量展开）
     # 参考：https://hub.docker.com/_/redis#additionally-if-you-want-to-use-your-own-redisconf-
     command: >
@@ -72,7 +80,7 @@ services:
     networks:
       - app-net
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      test: ["CMD", "redis-cli", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -83,6 +91,8 @@ services:
     # 参考：https://hub.docker.com/r/qdrant/qdrant/tags & https://qdrant.tech/documentation/ops-configuration/configuration
     image: qdrant/qdrant:v1.21.0
     restart: unless-stopped
+    # 优雅停机宽限期：确保向量 WAL 安全刷新
+    stop_grace_period: 20s
     # 内存硬上限 256MB（Rust 原生引擎，默认 cold/on-disk payload 存储；博客百篇级切片常驻 ~40-80MB，预留充足检索缓冲）
     mem_limit: 256m
     logging: *default-logging
@@ -117,12 +127,15 @@ services:
     # 镜像由 GitHub Actions 自动构建并推送到 Docker Hub
     image: liusxml/personal-blog-backend:sha-652832a3919b98d977c9f19fb9f49079b8b46ed1
     restart: unless-stopped
-    # ⚠️ 关键：必须显式设置容器内存上限，JVM 的 -XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0 才能正确感知！
-    # 设为 1024m 后，JVM 最大堆自动限制为 ~768MB，预留 ~256MB 给 Metaspace、Direct Memory 与 OTel Agent，防止撑爆宿主机触发 OOM
+    # 优雅停机宽限期：严格大于 Spring lifecycle.timeout-per-shutdown-phase (30s)，防止在途请求与异步任务被 SIGKILL 强杀
+    stop_grace_period: 35s
+    # ⚠️ 关键：必须显式设置容器内存上限，JVM 的 -XX:MaxRAMPercentage=60.0 才能正确感知！
+    # 设为 1024m 后，JVM 最大堆自动限制为 ~614MB，预留 ~410MB 给 Metaspace(256m)、Direct Memory 与 OTel Agent，防止触发 OOMKill
     mem_limit: 1024m
     expose:
       - "8080"
     environment:
+      TZ: Asia/Shanghai
       DB_USERNAME: ${MYSQL_USER}
       DB_PASSWORD: ${MYSQL_PASSWORD}
       REDIS_PASSWORD: ${REDIS_PASSWORD}
@@ -405,7 +418,7 @@ services:
   mysql-exporter:
     # prom/mysqld-exporter v0.16.0 — 将 MySQL 状态转化为 Prometheus metrics
     # 参考：https://github.com/prometheus/mysqld_exporter/releases
-    # 前置条件：在 MySQL 中创建低权限 exporter 用户，见 mysql/init/02-exporter-user.sql
+    # 前置条件：在 MySQL 中创建低权限 exporter 用户，见 mysql/init/02-exporter-user.sh
     # v0.16.0 改用 .my.cnf 配置文件传入连接信息（不再支持 DATA_SOURCE_NAME 环境变量）
     image: prom/mysqld-exporter:v0.16.0
     restart: unless-stopped
@@ -446,8 +459,8 @@ services:
     expose:
       - "8080"
     environment:
-      # 容器管理功能（重启、停止等）
-      DOZZLE_ENABLE_ACTIONS: "true"
+      # 禁用 Dozzle 容器启停/重启操作，收敛为只读日志查看面板，降低 docker.sock 暴露风险
+      DOZZLE_ENABLE_ACTIONS: "false"
       # 简单用户名/密码认证（读取 /data/users.yml，支持独立子域名访问与管理后台同站 iframe 嵌入）
       # 参考：https://dozzle.dev/guide/authentication#simple-authentication
       DOZZLE_AUTH_PROVIDER: simple
