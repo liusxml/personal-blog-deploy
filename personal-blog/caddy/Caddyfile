@@ -145,12 +145,15 @@ dockge.chonkybird.com {
     }
 }
 
-# ── Qdrant 向量数据库（Web Dashboard + REST API，服务端已启用强制 API Key 鉴权）──
+# ── Qdrant 向量数据库（支持独立访问与管理后台 iframe 嵌入，服务端已启用强制 API Key 鉴权）──
 qdrant.chonkybird.com {
     import common_site
+    import iframe_embed
 
     reverse_proxy qdrant:6333 {
         header_up X-Real-IP {remote_host}
+        # 移除 Qdrant 内置的 X-Frame-Options: DENY，改由上方 CSP frame-ancestors 精确白名单管控 iframe 嵌入
+        header_down -X-Frame-Options
     }
 }
 
