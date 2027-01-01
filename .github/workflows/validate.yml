@@ -79,6 +79,7 @@ jobs:
             git fetch origin main
             git reset --hard origin/main
             if [ ! -f personal-blog/dozzle/users.yml ] && [ -f /tmp/dozzle-users.yml.bak ]; then
+              mkdir -p personal-blog/dozzle
               mv /tmp/dozzle-users.yml.bak personal-blog/dozzle/users.yml
             else
               rm -f /tmp/dozzle-users.yml.bak
