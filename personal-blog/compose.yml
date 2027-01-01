@@ -78,6 +78,38 @@ services:
       retries: 5
       start_period: 10s
 
+  qdrant:
+    # Qdrant v1.21.0 — 最新稳定版（2026-12-21 发布，原生支持 BM25 TextQuery 与混合检索）
+    # 参考：https://hub.docker.com/r/qdrant/qdrant/tags & https://qdrant.tech/documentation/ops-configuration/configuration
+    image: qdrant/qdrant:v1.21.0
+    restart: unless-stopped
+    # 内存硬上限 256MB（Rust 原生引擎，默认 cold/on-disk payload 存储；博客百篇级切片常驻 ~40-80MB，预留充足检索缓冲）
+    mem_limit: 256m
+    logging: *default-logging
+    # 仅绑定到 127.0.0.1，支持本地 Python 联调与内置 Web Dashboard (/dashboard) 通过 SSH 隧道访问，公网不可直连
+    # Docker 内网（app-net）其他容器直接通过 qdrant:6333 (REST) / qdrant:6334 (gRPC) 通信
+    ports:
+      - "127.0.0.1:6333:6333"
+      - "127.0.0.1:6334:6334"
+    environment:
+      # 启用全局 API Key 鉴权（同时保护 REST 6333 与 gRPC 6334；/readyz /healthz /livez 探针不受影响）
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY}
+      # 禁用匿名使用统计上报
+      QDRANT__TELEMETRY_DISABLED: "true"
+      QDRANT__LOG_LEVEL: INFO
+    volumes:
+      # 向量索引、快照与 Payload 持久化存储
+      - qdrant_data:/qdrant/storage
+    networks:
+      - app-net
+    # 官方 qdrant/qdrant 镜像出于安全精简不含 curl/wget，使用 Bash 内置 /dev/tcp 探测 /readyz（开启 API Key 后仍始终返回 200）
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333 && printf \"GET /readyz HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && grep -q \"HTTP/1.1 200\" <&3' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
   # ── Application ─────────────────────────────────────────────────────────────
 
   backend:
@@ -120,7 +152,10 @@ services:
       DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY}
       # Google Gemini API Key（供 Ops Copilot Spring AI + MCP 模式使用）
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      # Qdrant Cloud 向量数据库鉴权
+      # Qdrant 向量数据库（内网自建服务 qdrant:6334，默认走非 TLS 内网 gRPC）
+      QDRANT_HOST: ${QDRANT_HOST:-qdrant}
+      QDRANT_PORT: ${QDRANT_PORT:-6334}
+      QDRANT_USE_TLS: ${QDRANT_USE_TLS:-false}
       QDRANT_API_KEY: ${QDRANT_API_KEY}
       # ── Ops Agent（SSH 远程运维）────────────────────────────────────────────
       # 私钥在容器内的挂载路径（与 volumes 中的目标路径保持一致）
@@ -152,6 +187,8 @@ services:
       mysql:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      qdrant:
         condition: service_healthy
     # 利用 Spring Boot Actuator /actuator/health 进行健康检查
     # start_period=60s：Spring Boot + DB 连接池初始化较慢，给足宽限期
@@ -536,6 +573,7 @@ networks:
 volumes:
   mysql_data:
   redis_data:
+  qdrant_data:      # Qdrant 向量索引与 Payload 持久化存储
   caddy_data:
   caddy_config:
   alloy_data:       # Alloy 日志采集进度持久化（防止重启后重复推送）
