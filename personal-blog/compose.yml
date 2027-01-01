@@ -242,7 +242,7 @@ services:
   admin:
     # personal-blog-admin — Next.js 16 管理后台
     # 通过 next.config.ts rewrites 将 /api/* 代理到 backend:8080
-    image: liusxml/personal-blog-admin:sha-dd607a32a835363940fab962fc8e1a6bf01c33b0
+    image: liusxml/personal-blog-admin:sha-b3fbcd55d0185a5e16eead93b035e0a11cfe5da3
     restart: unless-stopped
     # 内存硬上限 256MB（线上实测常驻 ~67MB）
     mem_limit: 256m
