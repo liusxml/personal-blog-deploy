@@ -4,8 +4,8 @@ services:
   dockge:
     image: louislam/dockge:1
     restart: unless-stopped
-    # 内存硬上限 192MB（线上实测常驻 ~83MB）
-    mem_limit: 192m
+    # 内存硬上限 256MB（线上实测常驻 ~145MB，预留充足缓冲避免触顶）
+    mem_limit: 256m
     logging:
       driver: "json-file"
       options:

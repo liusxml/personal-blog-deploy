@@ -59,11 +59,11 @@ loki.process "docker_logs" {
 // 推送日志到 Grafana Cloud Loki
 loki.write "grafana_cloud" {
   endpoint {
-    url = env("GRAFANA_LOKI_URL")
+    url = sys.env("GRAFANA_LOKI_URL")
 
     basic_auth {
-      username = env("GRAFANA_LOKI_USERNAME")
-      password = env("GRAFANA_CLOUD_API_KEY")
+      username = sys.env("GRAFANA_LOKI_USERNAME")
+      password = sys.env("GRAFANA_CLOUD_API_KEY")
     }
   }
 }
@@ -117,11 +117,11 @@ prometheus.scrape "infra_metrics" {
 // 推送指标到 Grafana Cloud Mimir (Prometheus Remote Write)
 prometheus.remote_write "grafana_cloud" {
   endpoint {
-    url = env("GRAFANA_PROMETHEUS_URL")
+    url = sys.env("GRAFANA_PROMETHEUS_URL")
 
     basic_auth {
-      username = env("GRAFANA_PROMETHEUS_USERNAME")
-      password = env("GRAFANA_CLOUD_API_KEY")
+      username = sys.env("GRAFANA_PROMETHEUS_USERNAME")
+      password = sys.env("GRAFANA_CLOUD_API_KEY")
     }
   }
 }
@@ -156,7 +156,7 @@ otelcol.processor.batch "default" {
 // 推送 Traces 到 Grafana Cloud Tempo（使用 gRPC，端口 443）
 otelcol.exporter.otlp "grafana_cloud" {
   client {
-    endpoint = env("GRAFANA_TEMPO_URL")
+    endpoint = sys.env("GRAFANA_TEMPO_URL")
 
     tls {
       insecure = false
@@ -167,6 +167,6 @@ otelcol.exporter.otlp "grafana_cloud" {
 }
 
 otelcol.auth.basic "grafana_credentials" {
-  username = env("GRAFANA_TEMPO_USERNAME")
-  password = env("GRAFANA_CLOUD_API_KEY")
+  username = sys.env("GRAFANA_TEMPO_USERNAME")
+  password = sys.env("GRAFANA_CLOUD_API_KEY")
 }
