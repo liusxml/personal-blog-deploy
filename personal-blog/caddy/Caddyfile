@@ -137,6 +137,15 @@ dockge.chonkybird.com {
     }
 }
 
+# ── Qdrant 向量数据库（Web Dashboard + REST API，服务端已启用强制 API Key 鉴权）──
+qdrant.chonkybird.com {
+    import common_site
+
+    reverse_proxy qdrant:6333 {
+        header_up X-Real-IP {remote_host}
+    }
+}
+
 # ── CV 简历（已下线，返回 410 Gone 促使搜索引擎永久清除历史索引）─────────
 cv.chonkybird.com {
     import common_site

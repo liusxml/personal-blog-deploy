@@ -554,6 +554,8 @@ services:
         condition: service_started
       grafana:
         condition: service_healthy
+      qdrant:
+        condition: service_healthy
     # 热重载（官方推荐，不停机更新 Caddyfile）：
     # docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
     # 健康检查：探测 Caddy Admin API (:2019/config/) 确认网关进程存活且已正常监听
