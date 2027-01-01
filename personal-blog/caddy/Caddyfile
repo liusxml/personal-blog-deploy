@@ -111,15 +111,6 @@ api.chonkybird.com {
     }
 }
 
-# ── 监控中心（Spring Boot Admin，按需启动）──────────────────────────
-monitor.chonkybird.com {
-    import common_site
-
-    reverse_proxy monitor:9000 {
-        header_up X-Real-IP {remote_host}
-    }
-}
-
 # ── Grafana 监控可视化（支持独立访问与前台/后台 iframe 嵌入）─────────
 # iframe 嵌入需要：GF_SECURITY_ALLOW_EMBEDDING=true（已在 compose.yml 配置）
 grafana.chonkybird.com {
